@@ -29,6 +29,7 @@ import sys
 import tempfile
 
 OVERRIDES = "data/summary-overrides.json"
+SEO_OVERRIDES = "data/seo-overrides.json"
 BAD_START = re.compile(r"^\s*(welcome|in this episode|on today'?s show|today we)\b", re.I)
 BAD_CHARS = re.compile("[—–⁠​*\\[\\]<>`#]|--")
 BODY_RE = re.compile(r'(<div class="summary-body">\s*<p>)(.*?)(</p>)', re.S)
@@ -57,6 +58,16 @@ def esc_body(t):
 
 def esc_attr(t):
     return esc_body(t).replace('"', "&quot;")
+
+
+def seo_description(ep_key, seo):
+    """If this episode has a search-description override, use that exact string for meta/og."""
+    rec = seo.get(str(ep_key), {})
+    if isinstance(rec, dict):
+        desc = rec.get("description")
+        if desc:
+            return desc
+    return None
 
 
 def validate(ov):
@@ -91,6 +102,7 @@ def atomic_write(path, text):
 def main():
     check = "--check" in sys.argv[1:]
     ov = json.load(open(OVERRIDES, encoding="utf-8"))
+    seo = json.load(open(SEO_OVERRIDES, encoding="utf-8")) if os.path.isfile(SEO_OVERRIDES) else {}
     errs = validate(ov)
     cat_text = open("data/catalogue.json", encoding="utf-8", newline="").read()
     cat = json.loads(cat_text)
@@ -110,7 +122,7 @@ def main():
             errs.append(f"EP {k}: {path} does not have exactly one summary-body / description / og:description")
             continue
         out = BODY_RE.sub(lambda m: m.group(1) + esc_body(new) + m.group(3), page, count=1)
-        md = esc_attr(meta_text(new))
+        md = esc_attr(seo_description(k, seo) or meta_text(new))
         out = META_RE.sub(lambda m: m.group(1) + md + m.group(2), out, count=1)
         out = OG_RE.sub(lambda m: m.group(1) + md + m.group(2), out, count=1)
         plan[path] = out

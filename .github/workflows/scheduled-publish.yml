@@ -90,6 +90,15 @@ jobs:
         timeout-minutes: 2
         run: python3 .github/scripts/bake_episode_links.py
 
+      # SEO titles: re-apply data/seo-overrides.json so a later page rewrite cannot
+      # put a truncated summary back into the meta description. Only listed pages change.
+      # continue-on-error + timeout: this step can NEVER block or delay the release.
+      - name: SEO - apply title and description overrides (never blocks the release)
+        id: seo_titles
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 .github/scripts/apply_seo_overrides.py
+
       - name: Commit + push if an episode went live
         id: commit
         run: |
@@ -130,6 +139,10 @@ jobs:
         with:
           ref: main
       - uses: actions/configure-pages@v5
+      - name: Apply search title and description overrides (never blocks the deploy)
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 .github/scripts/apply_seo_overrides.py
       # Old-link safety net: /episodes/<slug> + /<slug>/ redirect stubs, smart 404.html, llms.txt,
       # rebuilt from data/catalogue.json so every listed episode is covered. Never blocks the deploy.
       - name: Build old-link redirects, 404 page and llms.txt (never blocks the deploy)
